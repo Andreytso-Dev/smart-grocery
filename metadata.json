@@ -1,0 +1,6 @@
+{
+  "name": "Умный планировщик продуктовой корзины",
+  "description": "Автономный планировщик продуктовой корзины на неделю под заданный бюджет с учётом аллергий и предпочтений.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

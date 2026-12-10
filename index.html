@@ -1,0 +1,2647 @@
+<!doctype html>
+<html lang="ru" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Планировщик продуктовой корзины — недельный бюджет</title>
+    <meta
+      name="description"
+      content="Автономный планировщик продуктовой корзины на неделю под заданный бюджет с учётом количества человек, аллергий и исключений."
+    />
+    <meta property="og:title" content="Планировщик продуктовой корзины — недельный бюджет" />
+    <meta
+      property="og:description"
+      content="Автономный планировщик продуктовой корзины на неделю под заданный бюджет с учётом количества человек, аллергий и исключений."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+            },
+            colors: {
+              canvas: '#0a0a0a',
+              surface: '#121212',
+              surfaceHover: '#191919',
+              hairline: '#262626',
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background-color: #0a0a0a;
+        color: #f5f5f5;
+        font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+      .tabular-nums {
+        font-variant-numeric: tabular-nums;
+      }
+      /* Custom minimal range input */
+      input[type='range'].budget-slider {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 6px;
+        border-radius: 9999px;
+        background: #262626;
+        outline: none;
+        cursor: pointer;
+      }
+      input[type='range'].budget-slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 9999px;
+        background: #ffffff;
+        border: 2px solid #0a0a0a;
+        box-shadow: 0 0 0 1px #525252;
+        cursor: pointer;
+        transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+      input[type='range'].budget-slider::-webkit-slider-thumb:hover {
+        transform: scale(1.1);
+      }
+      input[type='range'].budget-slider::-moz-range-thumb {
+        width: 18px;
+        height: 18px;
+        border-radius: 9999px;
+        background: #ffffff;
+        border: 2px solid #0a0a0a;
+        box-shadow: 0 0 0 1px #525252;
+        cursor: pointer;
+      }
+      /* Hide number spinners for cleaner typography */
+      input[type='number'].no-spinner::-webkit-outer-spin-button,
+      input[type='number'].no-spinner::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+      }
+      input[type='number'].no-spinner {
+        -moz-appearance: textfield;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          transition-duration: 0.01ms !important;
+          animation-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body class="bg-[#0a0a0a] text-[#f5f5f5] min-h-screen flex flex-col selection:bg-white selection:text-[#0a0a0a]">
+    <!-- Top Header -->
+    <header class="border-b border-[#262626] bg-[#0a0a0a]">
+      <div class="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="text-base sm:text-lg font-semibold tracking-tight text-white whitespace-nowrap">
+            Корзина на неделю
+          </span>
+        </div>
+        <div class="flex items-center gap-4 shrink-0">
+          <button
+            id="btn-reset-all"
+            type="button"
+            class="text-xs sm:text-sm text-neutral-400 hover:text-white transition-colors duration-150 whitespace-nowrap py-2 px-3 rounded-lg hover:bg-[#121212] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+          >
+            Сбросить параметры
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-10">
+      <div class="mb-8 max-w-2xl">
+        <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight text-white" style="text-wrap: balance;">
+          Умный планировщик продуктовой корзины
+        </h1>
+        <p class="mt-2 text-sm sm:text-[15px] leading-relaxed text-neutral-400">
+          Укажите недельный бюджет, число человек и ограничения — алгоритм подберёт сбалансированный список покупок, сгруппированный по отделам.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+        <!-- Left Panel: Parameters -->
+        <aside class="lg:col-span-4 lg:sticky lg:top-6 bg-[#121212] border border-[#262626] rounded-xl p-5 sm:p-6">
+          <form id="planner-form" class="space-y-6" novalidate>
+            <!-- Budget -->
+            <div>
+              <div class="flex items-center justify-between gap-3 mb-2.5">
+                <label for="budget-number" class="text-sm font-medium text-neutral-200">
+                  Бюджет на неделю
+                </label>
+                <div class="relative flex items-center">
+                  <input
+                    id="budget-number"
+                    type="number"
+                    min="1500"
+                    max="30000"
+                    step="100"
+                    value="5000"
+                    aria-label="Бюджет на неделю в рублях"
+                    class="no-spinner w-28 text-right pr-7 pl-3 py-1.5 text-sm font-medium tabular-nums bg-[#0a0a0a] border border-[#262626] rounded-lg text-white focus:outline-none focus:border-neutral-400 transition-colors"
+                  />
+                  <span class="pointer-events-none absolute right-2.5 text-xs text-neutral-400">₽</span>
+                </div>
+              </div>
+              <input
+                id="budget-range"
+                type="range"
+                min="1500"
+                max="30000"
+                step="100"
+                value="5000"
+                aria-label="Ползунок бюджета на неделю"
+                class="budget-slider"
+              />
+              <div class="mt-1.5 flex items-center justify-between text-xs text-neutral-500 tabular-nums">
+                <span>1 500 ₽</span>
+                <span>30 000 ₽</span>
+              </div>
+            </div>
+
+            <div class="border-t border-[#262626]"></div>
+
+            <!-- People Count -->
+            <div class="flex items-center justify-between gap-4">
+              <div>
+                <span id="people-label" class="block text-sm font-medium text-neutral-200">
+                  Количество человек
+                </span>
+                <span class="block text-xs text-neutral-500 mt-0.5">
+                  От 1 до 10 персон
+                </span>
+              </div>
+              <div class="flex items-center gap-1 bg-[#0a0a0a] border border-[#262626] rounded-lg p-1" role="group" aria-labelledby="people-label">
+                <button
+                  id="btn-people-minus"
+                  type="button"
+                  aria-label="Уменьшить количество человек"
+                  class="w-9 h-9 flex items-center justify-center rounded-md text-neutral-300 hover:text-white hover:bg-[#1a1a1a] disabled:opacity-30 disabled:pointer-events-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                >
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" d="M5 12h14" />
+                  </svg>
+                </button>
+                <span
+                  id="people-value"
+                  class="w-9 text-center text-sm font-semibold tabular-nums text-white select-none"
+                  aria-live="polite"
+                >
+                  1
+                </span>
+                <button
+                  id="btn-people-plus"
+                  type="button"
+                  aria-label="Увеличить количество человек"
+                  class="w-9 h-9 flex items-center justify-center rounded-md text-neutral-300 hover:text-white hover:bg-[#1a1a1a] disabled:opacity-30 disabled:pointer-events-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                >
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" d="M12 5v14M5 12h14" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="border-t border-[#262626]"></div>
+
+            <!-- Allergies -->
+            <div>
+              <span class="block text-sm font-medium text-neutral-200 mb-2.5">
+                Аллергии и непереносимости
+              </span>
+              <div id="allergies-container" class="flex flex-wrap gap-2" role="group" aria-label="Выбор аллергий и непереносимостей">
+                <!-- Rendered by JS -->
+              </div>
+            </div>
+
+            <div class="border-t border-[#262626]"></div>
+
+            <!-- Disliked Products -->
+            <div>
+              <label for="dislike-input" class="block text-sm font-medium text-neutral-200 mb-2">
+                Нелюбимые продукты
+              </label>
+              <div class="flex gap-2">
+                <input
+                  id="dislike-input"
+                  type="text"
+                  placeholder="Например: лук, гречка"
+                  autocomplete="off"
+                  class="flex-1 min-w-0 px-3 py-2 text-sm bg-[#0a0a0a] border border-[#262626] rounded-lg text-white placeholder:text-neutral-600 focus:outline-none focus:border-neutral-400 transition-colors"
+                />
+                <button
+                  id="btn-add-dislike"
+                  type="button"
+                  aria-label="Добавить исключение"
+                  class="px-3.5 py-2 text-sm font-medium bg-[#1a1a1a] hover:bg-[#242424] text-neutral-200 border border-[#262626] rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                >
+                  Добавить
+                </button>
+              </div>
+              <p class="mt-1.5 text-xs text-neutral-500">
+                Введите слово и нажмите Enter для исключения из подбора
+              </p>
+              <div id="dislikes-list" class="mt-3 flex flex-wrap gap-2 empty:hidden" aria-live="polite">
+                <!-- Rendered by JS -->
+              </div>
+            </div>
+
+            <!-- Primary CTA -->
+            <div class="pt-1">
+              <button
+                id="btn-generate"
+                type="submit"
+                class="w-full py-3 px-4 bg-white hover:bg-neutral-200 active:scale-[0.99] text-[#0a0a0a] text-sm font-semibold rounded-lg transition-all duration-150 cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#121212]"
+              >
+                Собрать корзину на неделю
+              </button>
+            </div>
+          </form>
+        </aside>
+
+        <!-- Right Panel: Summary + Interactive List -->
+        <section class="lg:col-span-8 space-y-6" aria-label="Результаты расчёта продуктовой корзины">
+          <!-- Summary Card -->
+          <div class="bg-[#121212] border border-[#262626] rounded-xl p-5 sm:p-6">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-5 sm:gap-6">
+              <div>
+                <span class="block text-xs text-neutral-500">Итоговая стоимость</span>
+                <span id="summary-total" class="mt-1 block text-xl sm:text-2xl font-semibold tracking-tight text-white tabular-nums">
+                  0 ₽
+                </span>
+              </div>
+              <div>
+                <span id="summary-remaining-label" class="block text-xs text-neutral-500">Остаток бюджета</span>
+                <span id="summary-remaining" class="mt-1 block text-xl sm:text-2xl font-semibold tracking-tight text-neutral-200 tabular-nums">
+                  0 ₽
+                </span>
+              </div>
+              <div>
+                <span class="block text-xs text-neutral-500">Позиции</span>
+                <span id="summary-count" class="mt-1 block text-xl sm:text-2xl font-semibold tracking-tight text-white tabular-nums">
+                  0
+                </span>
+              </div>
+              <div>
+                <span class="block text-xs text-neutral-500">Сбалансированность</span>
+                <span id="summary-balance" class="mt-1 block text-sm sm:text-[15px] font-medium text-neutral-200 leading-snug">
+                  —
+                </span>
+              </div>
+            </div>
+
+            <!-- Budget Progress Bar -->
+            <div class="mt-5">
+              <div class="flex items-center justify-between text-xs text-neutral-400 mb-2 tabular-nums">
+                <span id="progress-caption">Использование бюджета</span>
+                <span id="progress-percent">0%</span>
+              </div>
+              <div class="w-full h-2 bg-[#0a0a0a] border border-[#262626] rounded-full overflow-hidden">
+                <div
+                  id="progress-bar"
+                  class="h-full bg-white rounded-full transition-all duration-200"
+                  style="width: 0%"
+                ></div>
+              </div>
+            </div>
+
+            <!-- Action Row & Bought Progress -->
+            <div class="mt-5 pt-5 border-t border-[#262626] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div id="bought-summary" class="text-xs sm:text-sm text-neutral-400 tabular-nums">
+                Куплено 0 из 0 позиций
+              </div>
+              <button
+                id="btn-copy-telegram"
+                type="button"
+                class="inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-[#0a0a0a] hover:bg-[#1a1a1a] border border-[#262626] hover:border-neutral-600 text-sm font-medium text-white rounded-lg transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              >
+                <svg class="w-4 h-4 text-neutral-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <span id="copy-btn-label">Скопировать список для Telegram/заметок</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Warning Banner (Hidden by default) -->
+          <div
+            id="warning-banner"
+            role="status"
+            class="hidden bg-[#121212] border border-amber-500/40 rounded-xl p-4 sm:p-5 text-sm text-amber-200/90 leading-relaxed"
+          >
+            <div class="flex items-start gap-3">
+              <svg class="w-5 h-5 text-amber-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+              </svg>
+              <div>
+                <p id="warning-title" class="font-medium text-amber-200"></p>
+                <p id="warning-text" class="mt-1 text-xs sm:text-sm text-neutral-300"></p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Shopping List Container -->
+          <div id="basket-list-container" class="space-y-4">
+            <!-- Category sections rendered by JS -->
+          </div>
+
+          <!-- Empty State (Shown when list has 0 items) -->
+          <div
+            id="empty-state"
+            class="hidden bg-[#121212] border border-[#262626] rounded-xl p-8 sm:p-12 text-center"
+          >
+            <p class="text-base font-medium text-white">Список покупок пуст</p>
+            <p id="empty-state-reason" class="mt-1.5 text-sm text-neutral-400 max-w-md mx-auto">
+              Нажмите кнопку сборки, чтобы подобрать оптимальную продуктовую корзину под ваш бюджет.
+            </p>
+            <button
+              id="btn-empty-rebuild"
+              type="button"
+              class="mt-5 inline-flex items-center justify-center py-2.5 px-5 bg-white hover:bg-neutral-200 text-[#0a0a0a] text-sm font-semibold rounded-lg transition-colors whitespace-nowrap"
+            >
+              Собрать корзину на неделю
+            </button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-[#262626] mt-auto">
+      <div class="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-neutral-500">
+        <span>Автономный расчёт без внешних API</span>
+        <a
+          href="https://github.com/Andreytso-Dev"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="text-neutral-400 hover:text-white transition-colors tracking-wider font-medium"
+        >
+          ИНДЕКС РАЗРАБОТЧИКА — ANDREYTSO-DEV
+        </a>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        'use strict';
+
+        // =====================================================================
+        // 1. CONSTANTS & STORAGE KEY
+        // =====================================================================
+        const STORAGE_KEY = 'andreytso_grocery_planner_v1';
+
+        const ALLERGIES = [
+          { id: 'lactose', label: 'Лактоза' },
+          { id: 'gluten', label: 'Глютен' },
+          { id: 'nuts', label: 'Орехи' },
+          { id: 'eggs', label: 'Яйца' },
+          { id: 'fish', label: 'Рыба и морепродукты' },
+          { id: 'citrus', label: 'Цитрусовые' },
+        ];
+
+        const CATEGORIES = [
+          'Мясо и птица',
+          'Рыба и яйца',
+          'Молочные продукты',
+          'Крупы и макароны',
+          'Овощи и зелень',
+          'Фрукты',
+          'Бакалея и масло',
+        ];
+
+        // =====================================================================
+        // 2. PRODUCT DATABASE (70 REAL PRODUCTS)
+        // =====================================================================
+        // step: minimum increment in `unit` (e.g., 0.5 кг or 1 уп.)
+        // pricePerStep: cost of one `step` in RUB
+        // normPerPerson: recommended weekly quantity in `unit` per 1 person
+        // maxPerPerson: realistic upper bound in `unit` per 1 person for a week
+        // tier: 'base' | 'standard' | 'premium'
+        // role: nutritional balance group ('protein' | 'carb' | 'dairy' | 'veg' | 'fruit' | 'pantry')
+        const PRODUCTS = [
+          // --- Мясо и птица (10) ---
+          {
+            id: 'chicken_drumstick',
+            name: 'Куриная голень',
+            category: 'Мясо и птица',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 125,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.5,
+            tier: 'base',
+            role: 'protein',
+            essential: true,
+            allergens: [],
+            keywords: ['курица', 'куриная', 'голень', 'мясо', 'птица'],
+          },
+          {
+            id: 'chicken_thigh',
+            name: 'Бедро куриное без кости',
+            category: 'Мясо и птица',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 175,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.5,
+            tier: 'base',
+            role: 'protein',
+            essential: true,
+            allergens: [],
+            keywords: ['курица', 'куриное', 'бедро', 'мясо', 'птица'],
+          },
+          {
+            id: 'chicken_breast',
+            name: 'Филе куриной грудки',
+            category: 'Мясо и птица',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 195,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.5,
+            tier: 'base',
+            role: 'protein',
+            essential: true,
+            allergens: [],
+            keywords: ['курица', 'куриная', 'грудка', 'филе', 'мясо', 'птица'],
+          },
+          {
+            id: 'chicken_liver',
+            name: 'Печень куриная охлаждённая',
+            category: 'Мясо и птица',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 135,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.0,
+            tier: 'base',
+            role: 'protein',
+            essential: false,
+            allergens: [],
+            keywords: ['печень', 'субпродукты', 'курица', 'куриная'],
+          },
+          {
+            id: 'minced_meat',
+            name: 'Фарш домашний (свинина и говядина)',
+            category: 'Мясо и птица',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 215,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.0,
+            tier: 'base',
+            role: 'protein',
+            essential: false,
+            allergens: [],
+            keywords: ['фарш', 'свинина', 'говядина', 'мясо'],
+          },
+          {
+            id: 'pork_ham',
+            name: 'Свинина окорок без кости',
+            category: 'Мясо и птица',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 210,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.0,
+            tier: 'standard',
+            role: 'protein',
+            essential: false,
+            allergens: [],
+            keywords: ['свинина', 'окорок', 'мясо'],
+          },
+          {
+            id: 'turkey_mince',
+            name: 'Фарш из филе индейки',
+            category: 'Мясо и птица',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 245,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.0,
+            tier: 'standard',
+            role: 'protein',
+            essential: false,
+            allergens: [],
+            keywords: ['индейка', 'фарш', 'птица', 'мясо'],
+          },
+          {
+            id: 'turkey_fillet',
+            name: 'Филе грудки индейки',
+            category: 'Мясо и птица',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 285,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.5,
+            tier: 'standard',
+            role: 'protein',
+            essential: false,
+            allergens: [],
+            keywords: ['индейка', 'филе', 'грудка', 'птица', 'мясо'],
+          },
+          {
+            id: 'beef_chuck',
+            name: 'Говядина мякоть (лопатка)',
+            category: 'Мясо и птица',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 390,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.0,
+            tier: 'premium',
+            role: 'protein',
+            essential: false,
+            allergens: [],
+            keywords: ['говядина', 'мясо', 'лопатка'],
+          },
+          {
+            id: 'duck_breast',
+            name: 'Утиное филе',
+            category: 'Мясо и птица',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 440,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.0,
+            tier: 'premium',
+            role: 'protein',
+            essential: false,
+            allergens: [],
+            keywords: ['утка', 'утиное', 'филе', 'птица'],
+          },
+
+          // --- Рыба и яйца (8) ---
+          {
+            id: 'eggs_c1',
+            name: 'Яйца куриные С1 (10 шт.)',
+            category: 'Рыба и яйца',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 135,
+            normPerPerson: 1,
+            maxPerPerson: 2,
+            tier: 'base',
+            role: 'protein',
+            essential: true,
+            allergens: ['eggs'],
+            keywords: ['яйца', 'яйцо', 'куриные'],
+          },
+          {
+            id: 'eggs_c0',
+            name: 'Яйца куриные С0 отборные (10 шт.)',
+            category: 'Рыба и яйца',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 160,
+            normPerPerson: 1,
+            maxPerPerson: 2,
+            tier: 'standard',
+            role: 'protein',
+            essential: false,
+            allergens: ['eggs'],
+            keywords: ['яйца', 'яйцо', 'куриные'],
+          },
+          {
+            id: 'herring_fillet',
+            name: 'Сельдь слабосолёная (филе, 400 г)',
+            category: 'Рыба и яйца',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 205,
+            normPerPerson: 0.5,
+            maxPerPerson: 1,
+            tier: 'base',
+            role: 'protein',
+            essential: false,
+            allergens: ['fish'],
+            keywords: ['сельдь', 'селёдка', 'рыба'],
+          },
+          {
+            id: 'pollock_fillet',
+            name: 'Филе минтая свежемороженое',
+            category: 'Рыба и яйца',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 195,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.0,
+            tier: 'base',
+            role: 'protein',
+            essential: false,
+            allergens: ['fish'],
+            keywords: ['минтай', 'рыба', 'филе'],
+          },
+          {
+            id: 'mackerel',
+            name: 'Скумбрия свежемороженая',
+            category: 'Рыба и яйца',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 185,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.0,
+            tier: 'standard',
+            role: 'protein',
+            essential: false,
+            allergens: ['fish'],
+            keywords: ['скумбрия', 'рыба'],
+          },
+          {
+            id: 'pink_salmon',
+            name: 'Горбуша стейки',
+            category: 'Рыба и яйца',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 270,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.0,
+            tier: 'standard',
+            role: 'protein',
+            essential: false,
+            allergens: ['fish'],
+            keywords: ['горбуша', 'рыба', 'лосось'],
+          },
+          {
+            id: 'trout_fillet',
+            name: 'Филе форели охлаждённое',
+            category: 'Рыба и яйца',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 680,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.0,
+            tier: 'premium',
+            role: 'protein',
+            essential: false,
+            allergens: ['fish'],
+            keywords: ['форель', 'лосось', 'красная рыба', 'рыба'],
+          },
+          {
+            id: 'shrimp_king',
+            name: 'Креветки королевские (500 г)',
+            category: 'Рыба и яйца',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 620,
+            normPerPerson: 0.5,
+            maxPerPerson: 1,
+            tier: 'premium',
+            role: 'protein',
+            essential: false,
+            allergens: ['fish'],
+            keywords: ['креветки', 'морепродукты'],
+          },
+
+          // --- Молочные продукты (11) ---
+          {
+            id: 'milk_25',
+            name: 'Молоко пастеризованное 2.5%',
+            category: 'Молочные продукты',
+            unit: 'л',
+            step: 1,
+            pricePerStep: 92,
+            normPerPerson: 1,
+            maxPerPerson: 2,
+            tier: 'base',
+            role: 'dairy',
+            essential: true,
+            allergens: ['lactose'],
+            keywords: ['молоко', 'молочка'],
+          },
+          {
+            id: 'kefir_25',
+            name: 'Кефир 2.5%',
+            category: 'Молочные продукты',
+            unit: 'л',
+            step: 1,
+            pricePerStep: 95,
+            normPerPerson: 0.7,
+            maxPerPerson: 2,
+            tier: 'base',
+            role: 'dairy',
+            essential: false,
+            allergens: ['lactose'],
+            keywords: ['кефир', 'кисломолочка'],
+          },
+          {
+            id: 'sour_cream',
+            name: 'Сметана 15% (300 г)',
+            category: 'Молочные продукты',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 98,
+            normPerPerson: 0.5,
+            maxPerPerson: 1,
+            tier: 'base',
+            role: 'dairy',
+            essential: false,
+            allergens: ['lactose'],
+            keywords: ['сметана'],
+          },
+          {
+            id: 'cottage_cheese',
+            name: 'Творог 5% (300 г)',
+            category: 'Молочные продукты',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 135,
+            normPerPerson: 1,
+            maxPerPerson: 2,
+            tier: 'base',
+            role: 'dairy',
+            essential: true,
+            allergens: ['lactose'],
+            keywords: ['творог'],
+          },
+          {
+            id: 'cheese_russian',
+            name: 'Сыр Российский (200 г)',
+            category: 'Молочные продукты',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 210,
+            normPerPerson: 0.5,
+            maxPerPerson: 1,
+            tier: 'base',
+            role: 'dairy',
+            essential: false,
+            allergens: ['lactose'],
+            keywords: ['сыр', 'российский'],
+          },
+          {
+            id: 'butter_82',
+            name: 'Масло сливочное 82.5% (180 г)',
+            category: 'Молочные продукты',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 195,
+            normPerPerson: 0.4,
+            maxPerPerson: 1,
+            tier: 'standard',
+            role: 'dairy',
+            essential: false,
+            allergens: ['lactose'],
+            keywords: ['масло', 'сливочное масло'],
+          },
+          {
+            id: 'greek_yogurt',
+            name: 'Йогурт греческий без сахара (250 г)',
+            category: 'Молочные продукты',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 105,
+            normPerPerson: 1,
+            maxPerPerson: 2,
+            tier: 'standard',
+            role: 'dairy',
+            essential: false,
+            allergens: ['lactose'],
+            keywords: ['йогурт', 'греческий йогурт'],
+          },
+          {
+            id: 'cheese_mozzarella',
+            name: 'Сыр Моцарелла (125 г)',
+            category: 'Молочные продукты',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 165,
+            normPerPerson: 0.5,
+            maxPerPerson: 2,
+            tier: 'standard',
+            role: 'dairy',
+            essential: false,
+            allergens: ['lactose'],
+            keywords: ['сыр', 'моцарелла'],
+          },
+          {
+            id: 'cheese_parmesan',
+            name: 'Сыр Пармезан выдержанный (150 г)',
+            category: 'Молочные продукты',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 340,
+            normPerPerson: 0.4,
+            maxPerPerson: 1,
+            tier: 'premium',
+            role: 'dairy',
+            essential: false,
+            allergens: ['lactose'],
+            keywords: ['сыр', 'пармезан'],
+          },
+          {
+            id: 'oat_milk',
+            name: 'Напиток овсяный без лактозы',
+            category: 'Молочные продукты',
+            unit: 'л',
+            step: 1,
+            pricePerStep: 155,
+            normPerPerson: 1,
+            maxPerPerson: 2,
+            tier: 'standard',
+            role: 'dairy',
+            essential: false,
+            allergens: ['gluten'],
+            keywords: ['овсяное молоко', 'растительное молоко', 'овсяный'],
+          },
+          {
+            id: 'soy_milk',
+            name: 'Напиток соевый без сахара и лактозы',
+            category: 'Молочные продукты',
+            unit: 'л',
+            step: 1,
+            pricePerStep: 170,
+            normPerPerson: 1,
+            maxPerPerson: 2,
+            tier: 'standard',
+            role: 'dairy',
+            essential: false,
+            allergens: [],
+            keywords: ['соевое молоко', 'растительное молоко', 'соевый'],
+          },
+
+          // --- Крупы и макароны (10) ---
+          {
+            id: 'buckwheat',
+            name: 'Гречневая крупа ядрица (800 г)',
+            category: 'Крупы и макароны',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 95,
+            normPerPerson: 0.5,
+            maxPerPerson: 1,
+            tier: 'base',
+            role: 'carb',
+            essential: true,
+            allergens: [],
+            keywords: ['гречка', 'греча', 'гречневая', 'крупа'],
+          },
+          {
+            id: 'rice_round',
+            name: 'Рис круглозёрный (800 г)',
+            category: 'Крупы и макароны',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 115,
+            normPerPerson: 0.5,
+            maxPerPerson: 1,
+            tier: 'base',
+            role: 'carb',
+            essential: true,
+            allergens: [],
+            keywords: ['рис', 'крупа'],
+          },
+          {
+            id: 'oats',
+            name: 'Хлопья овсяные Геркулес (500 г)',
+            category: 'Крупы и макароны',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 75,
+            normPerPerson: 0.5,
+            maxPerPerson: 1,
+            tier: 'base',
+            role: 'carb',
+            essential: true,
+            allergens: ['gluten'],
+            keywords: ['овсянка', 'овсяные', 'геркулес', 'каша'],
+          },
+          {
+            id: 'pasta_durum',
+            name: 'Макароны из твёрдых сортов (450 г)',
+            category: 'Крупы и макароны',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 89,
+            normPerPerson: 0.6,
+            maxPerPerson: 2,
+            tier: 'base',
+            role: 'carb',
+            essential: true,
+            allergens: ['gluten'],
+            keywords: ['макароны', 'спагетти', 'паста'],
+          },
+          {
+            id: 'bread_rye',
+            name: 'Хлеб ржано-пшеничный (400 г)',
+            category: 'Крупы и макароны',
+            unit: 'шт.',
+            step: 1,
+            pricePerStep: 68,
+            normPerPerson: 0.8,
+            maxPerPerson: 2,
+            tier: 'base',
+            role: 'carb',
+            essential: true,
+            allergens: ['gluten'],
+            keywords: ['хлеб', 'ржаной', 'булка'],
+          },
+          {
+            id: 'millet',
+            name: 'Пшено шлифованное (800 г)',
+            category: 'Крупы и макароны',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 82,
+            normPerPerson: 0.4,
+            maxPerPerson: 1,
+            tier: 'base',
+            role: 'carb',
+            essential: false,
+            allergens: [],
+            keywords: ['пшено', 'пшёнка', 'крупа'],
+          },
+          {
+            id: 'bulgur',
+            name: 'Булгур пшеничный (500 г)',
+            category: 'Крупы и макароны',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 125,
+            normPerPerson: 0.5,
+            maxPerPerson: 1,
+            tier: 'standard',
+            role: 'carb',
+            essential: false,
+            allergens: ['gluten'],
+            keywords: ['булгур', 'крупа'],
+          },
+          {
+            id: 'rice_basmati',
+            name: 'Рис Басмати длиннозёрный (500 г)',
+            category: 'Крупы и макароны',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 175,
+            normPerPerson: 0.5,
+            maxPerPerson: 1,
+            tier: 'standard',
+            role: 'carb',
+            essential: false,
+            allergens: [],
+            keywords: ['рис', 'басмати', 'крупа'],
+          },
+          {
+            id: 'pasta_gf',
+            name: 'Макароны кукурузные без глютена (400 г)',
+            category: 'Крупы и макароны',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 195,
+            normPerPerson: 0.6,
+            maxPerPerson: 1,
+            tier: 'standard',
+            role: 'carb',
+            essential: false,
+            allergens: [],
+            keywords: ['макароны', 'паста', 'без глютена'],
+          },
+          {
+            id: 'quinoa',
+            name: 'Киноа белая (350 г)',
+            category: 'Крупы и макароны',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 285,
+            normPerPerson: 0.4,
+            maxPerPerson: 1,
+            tier: 'premium',
+            role: 'carb',
+            essential: false,
+            allergens: [],
+            keywords: ['киноа', 'крупа'],
+          },
+
+          // --- Овощи и зелень (13) ---
+          {
+            id: 'potatoes',
+            name: 'Картофель мытый',
+            category: 'Овощи и зелень',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 32,
+            normPerPerson: 1.0,
+            maxPerPerson: 2.5,
+            tier: 'base',
+            role: 'veg',
+            essential: true,
+            allergens: [],
+            keywords: ['картофель', 'картошка'],
+          },
+          {
+            id: 'carrot',
+            name: 'Морковь столовая',
+            category: 'Овощи и зелень',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 29,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.0,
+            tier: 'base',
+            role: 'veg',
+            essential: true,
+            allergens: [],
+            keywords: ['морковь', 'морковка'],
+          },
+          {
+            id: 'onion',
+            name: 'Лук репчатый',
+            category: 'Овощи и зелень',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 25,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.0,
+            tier: 'base',
+            role: 'veg',
+            essential: true,
+            allergens: [],
+            keywords: ['лук', 'репчатый лук'],
+          },
+          {
+            id: 'cabbage',
+            name: 'Капуста белокочанная',
+            category: 'Овощи и зелень',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 26,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.5,
+            tier: 'base',
+            role: 'veg',
+            essential: true,
+            allergens: [],
+            keywords: ['капуста'],
+          },
+          {
+            id: 'beetroot',
+            name: 'Свёкла столовая',
+            category: 'Овощи и зелень',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 28,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.0,
+            tier: 'base',
+            role: 'veg',
+            essential: false,
+            allergens: [],
+            keywords: ['свёкла', 'свекла'],
+          },
+          {
+            id: 'zucchini',
+            name: 'Кабачки свежие',
+            category: 'Овощи и зелень',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 78,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.0,
+            tier: 'base',
+            role: 'veg',
+            essential: false,
+            allergens: [],
+            keywords: ['кабачки', 'кабачок'],
+          },
+          {
+            id: 'cucumbers',
+            name: 'Огурцы среднеплодные',
+            category: 'Овощи и зелень',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 95,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.5,
+            tier: 'standard',
+            role: 'veg',
+            essential: false,
+            allergens: [],
+            keywords: ['огурцы', 'огурец'],
+          },
+          {
+            id: 'tomatoes',
+            name: 'Томаты красные',
+            category: 'Овощи и зелень',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 115,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.5,
+            tier: 'standard',
+            role: 'veg',
+            essential: false,
+            allergens: [],
+            keywords: ['томаты', 'помидоры', 'помидор'],
+          },
+          {
+            id: 'broccoli',
+            name: 'Брокколи свежая',
+            category: 'Овощи и зелень',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 135,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.0,
+            tier: 'standard',
+            role: 'veg',
+            essential: false,
+            allergens: [],
+            keywords: ['брокколи', 'капуста'],
+          },
+          {
+            id: 'bell_pepper',
+            name: 'Перец сладкий болгарский',
+            category: 'Овощи и зелень',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 145,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.0,
+            tier: 'standard',
+            role: 'veg',
+            essential: false,
+            allergens: [],
+            keywords: ['перец', 'болгарский перец'],
+          },
+          {
+            id: 'fresh_herbs',
+            name: 'Зелень свежая (укроп и петрушка, 100 г)',
+            category: 'Овощи и зелень',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 85,
+            normPerPerson: 0.5,
+            maxPerPerson: 1,
+            tier: 'standard',
+            role: 'veg',
+            essential: false,
+            allergens: [],
+            keywords: ['зелень', 'укроп', 'петрушка'],
+          },
+          {
+            id: 'spinach_mix',
+            name: 'Шпинат и салатный микс (125 г)',
+            category: 'Овощи и зелень',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 165,
+            normPerPerson: 0.7,
+            maxPerPerson: 2,
+            tier: 'premium',
+            role: 'veg',
+            essential: false,
+            allergens: [],
+            keywords: ['шпинат', 'салат', 'зелень'],
+          },
+          {
+            id: 'avocado',
+            name: 'Авокадо Хасс (2 шт.)',
+            category: 'Овощи и зелень',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 250,
+            normPerPerson: 0.5,
+            maxPerPerson: 2,
+            tier: 'premium',
+            role: 'veg',
+            essential: false,
+            allergens: [],
+            keywords: ['авокадо'],
+          },
+
+          // --- Фрукты (9) ---
+          {
+            id: 'apples',
+            name: 'Яблоки сезонные',
+            category: 'Фрукты',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 68,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.5,
+            tier: 'base',
+            role: 'fruit',
+            essential: true,
+            allergens: [],
+            keywords: ['яблоки', 'яблоко'],
+          },
+          {
+            id: 'bananas',
+            name: 'Бананы спелые',
+            category: 'Фрукты',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 74,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.5,
+            tier: 'base',
+            role: 'fruit',
+            essential: true,
+            allergens: [],
+            keywords: ['бананы', 'банан'],
+          },
+          {
+            id: 'lemons',
+            name: 'Лимоны (2 шт.)',
+            category: 'Фрукты',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 85,
+            normPerPerson: 0.3,
+            maxPerPerson: 1,
+            tier: 'base',
+            role: 'fruit',
+            essential: false,
+            allergens: ['citrus'],
+            keywords: ['лимон', 'лимоны', 'цитрусовые'],
+          },
+          {
+            id: 'oranges',
+            name: 'Апельсины сладкие',
+            category: 'Фрукты',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 89,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.5,
+            tier: 'standard',
+            role: 'fruit',
+            essential: false,
+            allergens: ['citrus'],
+            keywords: ['апельсины', 'апельсин', 'цитрусовые'],
+          },
+          {
+            id: 'mandarins',
+            name: 'Мандарины',
+            category: 'Фрукты',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 105,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.5,
+            tier: 'standard',
+            role: 'fruit',
+            essential: false,
+            allergens: ['citrus'],
+            keywords: ['мандарины', 'мандарин', 'цитрусовые'],
+          },
+          {
+            id: 'pears',
+            name: 'Груши Конференция',
+            category: 'Фрукты',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 115,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.5,
+            tier: 'standard',
+            role: 'fruit',
+            essential: false,
+            allergens: [],
+            keywords: ['груши', 'груша'],
+          },
+          {
+            id: 'kiwi',
+            name: 'Киви (500 г)',
+            category: 'Фрукты',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 185,
+            normPerPerson: 0.5,
+            maxPerPerson: 1,
+            tier: 'standard',
+            role: 'fruit',
+            essential: false,
+            allergens: [],
+            keywords: ['киви'],
+          },
+          {
+            id: 'grapes',
+            name: 'Виноград кишмиш',
+            category: 'Фрукты',
+            unit: 'кг',
+            step: 0.5,
+            pricePerStep: 175,
+            normPerPerson: 0.5,
+            maxPerPerson: 1.0,
+            tier: 'premium',
+            role: 'fruit',
+            essential: false,
+            allergens: [],
+            keywords: ['виноград'],
+          },
+          {
+            id: 'berries',
+            name: 'Ягоды (голубика или малина, 250 г)',
+            category: 'Фрукты',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 295,
+            normPerPerson: 0.5,
+            maxPerPerson: 2,
+            tier: 'premium',
+            role: 'fruit',
+            essential: false,
+            allergens: [],
+            keywords: ['ягоды', 'голубика', 'малина'],
+          },
+
+          // --- Бакалея и масло (9) ---
+          {
+            id: 'sunflower_oil',
+            name: 'Масло подсолнечное рафинированное (1 л)',
+            category: 'Бакалея и масло',
+            unit: 'бут.',
+            step: 1,
+            pricePerStep: 145,
+            normPerPerson: 0.25,
+            maxPerPerson: 0.5,
+            tier: 'base',
+            role: 'pantry',
+            essential: true,
+            allergens: [],
+            keywords: ['масло', 'подсолнечное масло'],
+          },
+          {
+            id: 'tea_black',
+            name: 'Чай чёрный листовой (100 г)',
+            category: 'Бакалея и масло',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 135,
+            normPerPerson: 0.25,
+            maxPerPerson: 0.5,
+            tier: 'base',
+            role: 'pantry',
+            essential: false,
+            allergens: [],
+            keywords: ['чай', 'чёрный чай'],
+          },
+          {
+            id: 'beans_canned',
+            name: 'Фасоль красная в собственном соку (400 г)',
+            category: 'Бакалея и масло',
+            unit: 'бан.',
+            step: 1,
+            pricePerStep: 110,
+            normPerPerson: 0.5,
+            maxPerPerson: 1,
+            tier: 'base',
+            role: 'pantry',
+            essential: false,
+            allergens: [],
+            keywords: ['фасоль', 'бобовые'],
+          },
+          {
+            id: 'tomato_paste',
+            name: 'Томатная паста (250 г)',
+            category: 'Бакалея и масло',
+            unit: 'бан.',
+            step: 1,
+            pricePerStep: 115,
+            normPerPerson: 0.3,
+            maxPerPerson: 0.5,
+            tier: 'base',
+            role: 'pantry',
+            essential: false,
+            allergens: [],
+            keywords: ['томатная паста', 'томат', 'соус'],
+          },
+          {
+            id: 'walnuts_almonds',
+            name: 'Миндаль и грецкие орехи (150 г)',
+            category: 'Бакалея и масло',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 245,
+            normPerPerson: 0.4,
+            maxPerPerson: 1,
+            tier: 'standard',
+            role: 'pantry',
+            essential: false,
+            allergens: ['nuts'],
+            keywords: ['орехи', 'миндаль', 'грецкий орех'],
+          },
+          {
+            id: 'peanut_butter',
+            name: 'Арахисовая паста без сахара (300 г)',
+            category: 'Бакалея и масло',
+            unit: 'бан.',
+            step: 1,
+            pricePerStep: 270,
+            normPerPerson: 0.3,
+            maxPerPerson: 0.5,
+            tier: 'standard',
+            role: 'pantry',
+            essential: false,
+            allergens: ['nuts'],
+            keywords: ['арахис', 'арахисовая паста', 'орехи'],
+          },
+          {
+            id: 'olive_oil',
+            name: 'Масло оливковое Extra Virgin (500 мл)',
+            category: 'Бакалея и масло',
+            unit: 'бут.',
+            step: 1,
+            pricePerStep: 560,
+            normPerPerson: 0.2,
+            maxPerPerson: 0.4,
+            tier: 'standard',
+            role: 'pantry',
+            essential: false,
+            allergens: [],
+            keywords: ['масло', 'оливковое масло'],
+          },
+          {
+            id: 'coffee_ground',
+            name: 'Кофе молотый арабика (250 г)',
+            category: 'Бакалея и масло',
+            unit: 'уп.',
+            step: 1,
+            pricePerStep: 420,
+            normPerPerson: 0.25,
+            maxPerPerson: 0.5,
+            tier: 'premium',
+            role: 'pantry',
+            essential: false,
+            allergens: [],
+            keywords: ['кофе'],
+          },
+          {
+            id: 'honey',
+            name: 'Мёд цветочный натуральный (250 г)',
+            category: 'Бакалея и масло',
+            unit: 'бан.',
+            step: 1,
+            pricePerStep: 260,
+            normPerPerson: 0.25,
+            maxPerPerson: 0.5,
+            tier: 'premium',
+            role: 'pantry',
+            essential: false,
+            allergens: [],
+            keywords: ['мёд', 'мед'],
+          },
+        ];
+
+        // =====================================================================
+        // 3. PURE HELPER & ALGORITHM FUNCTIONS
+        // =====================================================================
+        function formatRub(amount) {
+          const rounded = Math.round(amount);
+          return rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₽';
+        }
+
+        function formatQuantity(qty, unit) {
+          const clean = Math.round(qty * 10) / 10;
+          const str = Number.isInteger(clean) ? String(clean) : String(clean);
+          return str + ' ' + unit;
+        }
+
+        function normalizeText(str) {
+          return String(str || '')
+            .toLowerCase()
+            .replace(/ё/g, 'е')
+            .trim();
+        }
+
+        function isProductAllowed(product, selectedAllergies, dislikedTags) {
+          if (selectedAllergies && selectedAllergies.length > 0) {
+            for (let i = 0; i < product.allergens.length; i++) {
+              if (selectedAllergies.indexOf(product.allergens[i]) !== -1) {
+                return false;
+              }
+            }
+          }
+          if (dislikedTags && dislikedTags.length > 0) {
+            const haystackName = normalizeText(product.name);
+            const haystackCat = normalizeText(product.category);
+            const haystackKeywords = (product.keywords || []).map(normalizeText);
+            for (let j = 0; j < dislikedTags.length; j++) {
+              const rawTag = normalizeText(dislikedTags[j]);
+              if (!rawTag) continue;
+              // Match full word or stem (>= 3 chars)
+              const stem = rawTag.length >= 4 ? rawTag.slice(0, -1) : rawTag;
+              if (haystackName.indexOf(rawTag) !== -1 || haystackName.indexOf(stem) !== -1) {
+                return false;
+              }
+              if (haystackCat.indexOf(rawTag) !== -1) {
+                return false;
+              }
+              for (let k = 0; k < haystackKeywords.length; k++) {
+                if (
+                  haystackKeywords[k].indexOf(rawTag) !== -1 ||
+                  rawTag.indexOf(haystackKeywords[k]) !== -1 ||
+                  haystackKeywords[k].indexOf(stem) !== -1
+                ) {
+                  return false;
+                }
+              }
+            }
+          }
+          return true;
+        }
+
+        function calcTargetSteps(product, people, multiplier) {
+          const mult = multiplier || 1;
+          const rawUnits = product.normPerPerson * people * mult;
+          const minSteps = 1;
+          const maxUnits = Math.max(product.step, product.maxPerPerson * people);
+          const maxSteps = Math.max(1, Math.round(maxUnits / product.step));
+          const desiredSteps = Math.round(rawUnits / product.step);
+          return Math.max(minSteps, Math.min(maxSteps, desiredSteps));
+        }
+
+        function computeBasketTotal(items) {
+          let sum = 0;
+          for (let i = 0; i < items.length; i++) {
+            sum += items[i].pricePerStep * items[i].steps;
+          }
+          return sum;
+        }
+
+        function evaluateBalance(items, allowedProducts) {
+          if (items.length === 0) {
+            return 'Корзина пуста';
+          }
+          const presentCats = {};
+          for (let i = 0; i < items.length; i++) {
+            presentCats[items[i].category] = true;
+          }
+          const catCount = Object.keys(presentCats).length;
+          const hasProtein = Boolean(presentCats['Мясо и птица'] || presentCats['Рыба и яйца']);
+          const hasCarb = Boolean(presentCats['Крупы и макароны']);
+          const hasVeg = Boolean(presentCats['Овощи и зелень']);
+          const hasFruit = Boolean(presentCats['Фрукты']);
+
+          if (catCount >= 6 && hasProtein && hasCarb && hasVeg && hasFruit) {
+            return 'Отличный баланс';
+          }
+          if (catCount >= 4 && hasProtein && hasCarb && hasVeg) {
+            return 'Сбалансированная';
+          }
+          if (allowedProducts.length < 15) {
+            return 'Ограничено фильтрами';
+          }
+          return 'Базовый минимум';
+        }
+
+        /**
+         * Main weekly basket planner algorithm
+         */
+        function generateWeeklyBasket(params) {
+          const budget = Math.max(1500, Math.min(30000, Number(params.budget) || 5000));
+          const people = Math.max(1, Math.min(10, Number(params.people) || 1));
+          const allergies = Array.isArray(params.allergies) ? params.allergies : [];
+          const dislikes = Array.isArray(params.dislikes) ? params.dislikes : [];
+
+          const allowed = PRODUCTS.filter(function (p) {
+            return isProductAllowed(p, allergies, dislikes);
+          });
+
+          if (allowed.length === 0) {
+            return {
+              items: [],
+              total: 0,
+              budgetWarning: {
+                title: 'Подходящие продукты не найдены',
+                text: 'Все продукты из базы были исключены выбранными аллергиями и тегами. Ослабьте часть ограничений, чтобы собрать корзину.',
+              },
+              balanceStatus: 'Корзина пуста',
+              minimalCost: 0,
+            };
+          }
+
+          const budgetPerPerson = budget / people;
+          const tierMode =
+            budgetPerPerson < 2300 ? 'economy' : budgetPerPerson < 5500 ? 'standard' : 'generous';
+
+          // Group allowed products by category and sort by affordability / tier preference
+          const byCat = {};
+          for (let c = 0; c < CATEGORIES.length; c++) {
+            byCat[CATEGORIES[c]] = [];
+          }
+          for (let i = 0; i < allowed.length; i++) {
+            byCat[allowed[i].category].push(allowed[i]);
+          }
+
+          const tierRank = function (tier) {
+            if (tierMode === 'economy') {
+              return tier === 'base' ? 0 : tier === 'standard' ? 1 : 2;
+            }
+            if (tierMode === 'standard') {
+              return tier === 'standard' ? 0 : tier === 'base' ? 1 : 2;
+            }
+            return tier === 'premium' ? 0 : tier === 'standard' ? 1 : 2;
+          };
+
+          // Build minimal survival core (1 cheapest essential or cheapest item per key category)
+          const coreCategories = [
+            'Мясо и птица',
+            'Рыба и яйца',
+            'Молочные продукты',
+            'Крупы и макароны',
+            'Овощи и зелень',
+            'Фрукты',
+            'Бакалея и масло',
+          ];
+
+          const selectedMap = {};
+
+          function addItem(product, steps) {
+            selectedMap[product.id] = {
+              id: product.id,
+              name: product.name,
+              category: product.category,
+              unit: product.unit,
+              step: product.step,
+              pricePerStep: product.pricePerStep,
+              steps: steps,
+              checked: false,
+            };
+          }
+
+          function getItemsArray() {
+            return Object.keys(selectedMap).map(function (k) {
+              return selectedMap[k];
+            });
+          }
+
+          // Pass 1: Minimal viable core for `people` (sorted by cheapest cost per person)
+          for (let c = 0; c < coreCategories.length; c++) {
+            const cat = coreCategories[c];
+            const pool = byCat[cat].slice().sort(function (a, b) {
+              const costA = a.pricePerStep * calcTargetSteps(a, people, 0.8);
+              const costB = b.pricePerStep * calcTargetSteps(b, people, 0.8);
+              return costA - costB;
+            });
+            if (pool.length === 0) continue;
+
+            // Pick essential cheapest first; for Veg & Grains pick up to 2 cheap staples if available
+            pool.sort(function (a, b) {
+              const essA = a.essential ? 0 : 1;
+              const essB = b.essential ? 0 : 1;
+              if (essA !== essB) return essA - essB;
+              const costA = a.pricePerStep * calcTargetSteps(a, people, 0.8);
+              const costB = b.pricePerStep * calcTargetSteps(b, people, 0.8);
+              return costA - costB;
+            });
+            const countToPick =
+              cat === 'Овощи и зелень' ? Math.min(2, pool.length) : cat === 'Крупы и макароны' ? Math.min(2, pool.length) : 1;
+            for (let pIdx = 0; pIdx < countToPick; pIdx++) {
+              const prod = pool[pIdx];
+              const minViableSteps = Math.max(1, Math.round((prod.normPerPerson * people * 0.75) / prod.step));
+              addItem(prod, minViableSteps);
+            }
+          }
+
+          let currentTotal = computeBasketTotal(getItemsArray());
+          const minimalCoreCost = currentTotal;
+
+          // If minimal core already exceeds budget: try trimming to 1 item per category & 1 step where possible
+          if (currentTotal > budget) {
+            // Keep at most 1 cheapest item per category with minimal steps proportional to people (min 1)
+            for (let key in selectedMap) {
+              delete selectedMap[key];
+            }
+            for (let c = 0; c < coreCategories.length; c++) {
+              const cat = coreCategories[c];
+              const pool = byCat[cat].slice().sort(function (a, b) {
+                return a.pricePerStep - b.pricePerStep;
+              });
+              if (pool.length > 0) {
+                const prod = pool[0];
+                const tightSteps = Math.max(1, Math.floor((prod.normPerPerson * people * 0.6) / prod.step) || 1);
+                addItem(prod, tightSteps);
+              }
+            }
+            currentTotal = computeBasketTotal(getItemsArray());
+
+            if (currentTotal > budget) {
+              // Even ultra-minimal core exceeds budget -> return honest warning with minimal basket
+              const finalMinItems = sortBasketItems(getItemsArray());
+              return {
+                items: finalMinItems,
+                total: currentTotal,
+                budgetWarning: {
+                  title: 'Бюджет ниже минимально необходимого для ' + people + ' чел.',
+                  text:
+                    'Даже самый экономичный сбалансированный набор на неделю стоит около ' +
+                    formatRub(currentTotal) +
+                    ' при заданном бюджете ' +
+                    formatRub(budget) +
+                    '. Вы можете удалить часть позиций или увеличить бюджет.',
+                },
+                balanceStatus: 'Дефицит бюджета',
+                minimalCost: currentTotal,
+              };
+            }
+          }
+
+          // Pass 2: Upgrade core items to match budget tier (if room in budget)
+          if (tierMode !== 'economy') {
+            const catUpgradeOrder = [
+              'Мясо и птица',
+              'Рыба и яйца',
+              'Молочные продукты',
+              'Овощи и зелень',
+              'Фрукты',
+              'Крупы и макароны',
+              'Бакалея и масло',
+            ];
+            for (let c = 0; c < catUpgradeOrder.length; c++) {
+              const cat = catUpgradeOrder[c];
+              const currentInCat = getItemsArray().filter(function (it) {
+                return it.category === cat;
+              });
+              if (currentInCat.length === 0) continue;
+
+              const targetItem = currentInCat[0];
+              const candidates = byCat[cat]
+                .filter(function (p) {
+                  return !selectedMap[p.id] && tierRank(p.tier) <= 1;
+                })
+                .sort(function (a, b) {
+                  return tierRank(a.tier) - tierRank(b.tier) || b.pricePerStep - a.pricePerStep;
+                });
+
+              for (let k = 0; k < candidates.length; k++) {
+                const cand = candidates[k];
+                const candSteps = calcTargetSteps(cand, people, 1);
+                const oldCost = targetItem.pricePerStep * targetItem.steps;
+                const newCost = cand.pricePerStep * candSteps;
+                const delta = newCost - oldCost;
+                if (delta > 0 && currentTotal + delta <= budget * 0.92) {
+                  delete selectedMap[targetItem.id];
+                  addItem(cand, candSteps);
+                  currentTotal += delta;
+                  break;
+                }
+              }
+            }
+          }
+
+          // Pass 3: Bring existing items up to full weekly norm if budget allows
+          const existingIds = Object.keys(selectedMap);
+          for (let i = 0; i < existingIds.length; i++) {
+            const item = selectedMap[existingIds[i]];
+            const prod = PRODUCTS.find(function (p) {
+              return p.id === item.id;
+            });
+            if (!prod) continue;
+            const fullSteps = calcTargetSteps(prod, people, 1);
+            while (item.steps < fullSteps && currentTotal + item.pricePerStep <= budget) {
+              item.steps += 1;
+              currentTotal += item.pricePerStep;
+            }
+          }
+
+          // Pass 4: Diversify across categories (add variety items respecting tier & budget)
+          const diversityPool = allowed
+            .filter(function (p) {
+              return !selectedMap[p.id];
+            })
+            .sort(function (a, b) {
+              // Prioritize essential items & matching tier
+              const essA = a.essential ? 0 : 1;
+              const essB = b.essential ? 0 : 1;
+              if (essA !== essB) return essA - essB;
+              const trA = tierRank(a.tier);
+              const trB = tierRank(b.tier);
+              if (trA !== trB) return trA - trB;
+              return a.pricePerStep - b.pricePerStep;
+            });
+
+          // Limit items per category so basket remains realistic and readable
+          const maxPerCat = {
+            'Мясо и птица': tierMode === 'generous' ? 4 : 3,
+            'Рыба и яйца': tierMode === 'generous' ? 4 : 2,
+            'Молочные продукты': tierMode === 'generous' ? 5 : 4,
+            'Крупы и макароны': tierMode === 'generous' ? 4 : 3,
+            'Овощи и зелень': tierMode === 'generous' ? 7 : 5,
+            'Фрукты': tierMode === 'generous' ? 5 : 3,
+            'Бакалея и масло': tierMode === 'generous' ? 5 : 3,
+          };
+
+          function countInCategory(cat) {
+            return getItemsArray().filter(function (it) {
+              return it.category === cat;
+            }).length;
+          }
+
+          // Round-robin through diversity candidates to maximize category balance
+          let addedSomething = true;
+          let safetyLoops = 0;
+          while (addedSomething && safetyLoops < 4) {
+            addedSomething = false;
+            safetyLoops += 1;
+            for (let c = 0; c < CATEGORIES.length; c++) {
+              const cat = CATEGORIES[c];
+              if (countInCategory(cat) >= (maxPerCat[cat] || 3)) continue;
+
+              for (let d = 0; d < diversityPool.length; d++) {
+                const cand = diversityPool[d];
+                if (cand.category !== cat || selectedMap[cand.id]) continue;
+                const candSteps = calcTargetSteps(cand, people, 1);
+                const cost = cand.pricePerStep * candSteps;
+                if (currentTotal + cost <= budget) {
+                  addItem(cand, candSteps);
+                  currentTotal += cost;
+                  addedSomething = true;
+                  break;
+                } else if (candSteps > 1 && currentTotal + cand.pricePerStep <= budget) {
+                  // Fit smaller realistic step if full norm barely exceeds remaining budget
+                  const fitSteps = Math.floor((budget - currentTotal) / cand.pricePerStep);
+                  if (fitSteps >= 1) {
+                    addItem(cand, fitSteps);
+                    currentTotal += cand.pricePerStep * fitSteps;
+                    addedSomething = true;
+                    break;
+                  }
+                }
+              }
+            }
+          }
+
+          // Pass 5: Top up remaining budget smoothly up to ~98% without exceeding budget or maxPerPerson
+          const remainingBudget = budget - currentTotal;
+          if (remainingBudget > 60) {
+            const currentItems = getItemsArray().sort(function (a, b) {
+              return b.pricePerStep - a.pricePerStep;
+            });
+            for (let i = 0; i < currentItems.length; i++) {
+              const item = currentItems[i];
+              const prod = PRODUCTS.find(function (p) {
+                return p.id === item.id;
+              });
+              if (!prod) continue;
+              const maxSteps = Math.max(1, Math.round((prod.maxPerPerson * people) / prod.step));
+              while (item.steps < maxSteps && currentTotal + item.pricePerStep <= budget) {
+                item.steps += 1;
+                currentTotal += item.pricePerStep;
+              }
+            }
+          }
+
+          // Pass 6: If still notable unused budget and spare items exist anywhere in allowed pool, include them
+          if (budget - currentTotal >= 120) {
+            const leftovers = allowed
+              .filter(function (p) {
+                return !selectedMap[p.id];
+              })
+              .sort(function (a, b) {
+                const essA = a.essential ? 0 : 1;
+                const essB = b.essential ? 0 : 1;
+                if (essA !== essB) return essA - essB;
+                const trA = tierRank(a.tier);
+                const trB = tierRank(b.tier);
+                if (trA !== trB) return trA - trB;
+                return a.pricePerStep - b.pricePerStep;
+              });
+            for (let i = 0; i < leftovers.length; i++) {
+              const cand = leftovers[i];
+              const steps = calcTargetSteps(cand, people, 1);
+              if (currentTotal + cand.pricePerStep * steps <= budget) {
+                addItem(cand, steps);
+                currentTotal += cand.pricePerStep * steps;
+              } else if (currentTotal + cand.pricePerStep <= budget) {
+                addItem(cand, 1);
+                currentTotal += cand.pricePerStep;
+              }
+            }
+          }
+
+          const finalItems = sortBasketItems(getItemsArray());
+          const finalTotal = computeBasketTotal(finalItems);
+          const balanceStatus = evaluateBalance(finalItems, allowed);
+
+          return {
+            items: finalItems,
+            total: finalTotal,
+            budgetWarning: null,
+            balanceStatus: balanceStatus,
+            minimalCost: minimalCoreCost,
+          };
+        }
+
+        function sortBasketItems(items) {
+          return items.slice().sort(function (a, b) {
+            const catDiff = CATEGORIES.indexOf(a.category) - CATEGORIES.indexOf(b.category);
+            if (catDiff !== 0) return catDiff;
+            return a.name.localeCompare(b.name, 'ru');
+          });
+        }
+
+        /**
+         * Finds an analog in the same category within remaining budget
+         */
+        function findReplacementProduct(currentItem, currentBasket, params) {
+          const budget = Math.max(1500, Math.min(30000, Number(params.budget) || 5000));
+          const people = Math.max(1, Math.min(10, Number(params.people) || 1));
+          const allergies = Array.isArray(params.allergies) ? params.allergies : [];
+          const dislikes = Array.isArray(params.dislikes) ? params.dislikes : [];
+
+          const currentIds = {};
+          for (let i = 0; i < currentBasket.length; i++) {
+            currentIds[currentBasket[i].id] = true;
+          }
+
+          const currentTotal = computeBasketTotal(currentBasket);
+          const oldItemCost = currentItem.pricePerStep * currentItem.steps;
+          const budgetWithoutOld = currentTotal - oldItemCost;
+          const maxAllowedForReplacement = Math.max(oldItemCost, budget - budgetWithoutOld);
+
+          const pool = PRODUCTS.filter(function (p) {
+            return (
+              p.category === currentItem.category &&
+              p.id !== currentItem.id &&
+              !currentIds[p.id] &&
+              isProductAllowed(p, allergies, dislikes)
+            );
+          });
+
+          if (pool.length === 0) return null;
+
+          // Score candidates that fit within remaining budget first
+          const fitting = [];
+          const fallback = [];
+          for (let i = 0; i < pool.length; i++) {
+            const cand = pool[i];
+            let steps = calcTargetSteps(cand, people, 1);
+            if (cand.pricePerStep * steps > maxAllowedForReplacement) {
+              const reduced = Math.floor(maxAllowedForReplacement / cand.pricePerStep);
+              if (reduced >= 1) {
+                steps = reduced;
+              }
+            }
+            const cost = cand.pricePerStep * steps;
+            const entry = { product: cand, steps: steps, cost: cost };
+            if (cost <= maxAllowedForReplacement) {
+              fitting.push(entry);
+            } else {
+              fallback.push(entry);
+            }
+          }
+
+          if (fitting.length > 0) {
+            fitting.sort(function (a, b) {
+              return Math.abs(a.cost - oldItemCost) - Math.abs(b.cost - oldItemCost);
+            });
+            const pick = fitting[0];
+            return {
+              id: pick.product.id,
+              name: pick.product.name,
+              category: pick.product.category,
+              unit: pick.product.unit,
+              step: pick.product.step,
+              pricePerStep: pick.product.pricePerStep,
+              steps: pick.steps,
+              checked: false,
+            };
+          }
+
+          fallback.sort(function (a, b) {
+            return a.cost - b.cost;
+          });
+          const bestFallback = fallback[0];
+          return {
+            id: bestFallback.product.id,
+            name: bestFallback.product.name,
+            category: bestFallback.product.category,
+            unit: bestFallback.product.unit,
+            step: bestFallback.product.step,
+            pricePerStep: bestFallback.product.pricePerStep,
+            steps: 1,
+            checked: false,
+          };
+        }
+
+        function formatBasketForClipboard(items, budget, people) {
+          const total = computeBasketTotal(items);
+          const lines = [
+            'Список покупок на неделю (' + people + ' чел. · бюджет ' + formatRub(budget) + ')',
+            '',
+          ];
+
+          for (let c = 0; c < CATEGORIES.length; c++) {
+            const cat = CATEGORIES[c];
+            const catItems = items.filter(function (it) {
+              return it.category === cat;
+            });
+            if (catItems.length === 0) continue;
+            lines.push(cat + ':');
+            for (let i = 0; i < catItems.length; i++) {
+              const it = catItems[i];
+              const mark = it.checked ? '☑' : '☐';
+              const price = formatRub(it.pricePerStep * it.steps);
+              const qty = formatQuantity(it.steps * it.step, it.unit);
+              lines.push(mark + ' ' + it.name + ' — ' + qty + ' (~' + price + ')');
+            }
+            lines.push('');
+          }
+
+          lines.push('Итого: ' + formatRub(total));
+          return lines.join('\n').trim();
+        }
+
+        // Expose pure logic for automated verification
+        window.__GROCERY_PLANNER__ = {
+          PRODUCTS: PRODUCTS,
+          CATEGORIES: CATEGORIES,
+          ALLERGIES: ALLERGIES,
+          isProductAllowed: isProductAllowed,
+          generateWeeklyBasket: generateWeeklyBasket,
+          findReplacementProduct: findReplacementProduct,
+          formatBasketForClipboard: formatBasketForClipboard,
+          formatRub: formatRub,
+          formatQuantity: formatQuantity,
+          computeBasketTotal: computeBasketTotal,
+        };
+
+        // =====================================================================
+        // 4. APPLICATION STATE & STORAGE
+        // =====================================================================
+        const DEFAULT_STATE = {
+          budget: 5000,
+          people: 1,
+          allergies: [],
+          dislikes: [],
+          items: [],
+          budgetWarning: null,
+          balanceStatus: 'Сбалансированная',
+        };
+
+        function loadState() {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== 'object') return null;
+            return {
+              budget: Math.max(1500, Math.min(30000, Number(parsed.budget) || 5000)),
+              people: Math.max(1, Math.min(10, Number(parsed.people) || 1)),
+              allergies: Array.isArray(parsed.allergies) ? parsed.allergies : [],
+              dislikes: Array.isArray(parsed.dislikes) ? parsed.dislikes : [],
+              items: Array.isArray(parsed.items) ? parsed.items : [],
+              budgetWarning: parsed.budgetWarning || null,
+              balanceStatus: parsed.balanceStatus || 'Сбалансированная',
+            };
+          } catch (e) {
+            return null;
+          }
+        }
+
+        function saveState() {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          } catch (e) {
+            // Ignore storage quota errors
+          }
+        }
+
+        let state = loadState();
+        if (!state) {
+          state = Object.assign({}, DEFAULT_STATE);
+          const initial = generateWeeklyBasket(state);
+          state.items = initial.items;
+          state.budgetWarning = initial.budgetWarning;
+          state.balanceStatus = initial.balanceStatus;
+          saveState();
+        }
+
+        // =====================================================================
+        // 5. DOM REFERENCES & RENDERING
+        // =====================================================================
+        const els = {
+          form: document.getElementById('planner-form'),
+          budgetNumber: document.getElementById('budget-number'),
+          budgetRange: document.getElementById('budget-range'),
+          peopleMinus: document.getElementById('btn-people-minus'),
+          peoplePlus: document.getElementById('btn-people-plus'),
+          peopleValue: document.getElementById('people-value'),
+          allergiesContainer: document.getElementById('allergies-container'),
+          dislikeInput: document.getElementById('dislike-input'),
+          btnAddDislike: document.getElementById('btn-add-dislike'),
+          dislikesList: document.getElementById('dislikes-list'),
+          btnResetAll: document.getElementById('btn-reset-all'),
+          btnEmptyRebuild: document.getElementById('btn-empty-rebuild'),
+          summaryTotal: document.getElementById('summary-total'),
+          summaryRemainingLabel: document.getElementById('summary-remaining-label'),
+          summaryRemaining: document.getElementById('summary-remaining'),
+          summaryCount: document.getElementById('summary-count'),
+          summaryBalance: document.getElementById('summary-balance'),
+          progressCaption: document.getElementById('progress-caption'),
+          progressPercent: document.getElementById('progress-percent'),
+          progressBar: document.getElementById('progress-bar'),
+          boughtSummary: document.getElementById('bought-summary'),
+          btnCopyTelegram: document.getElementById('btn-copy-telegram'),
+          copyBtnLabel: document.getElementById('copy-btn-label'),
+          warningBanner: document.getElementById('warning-banner'),
+          warningTitle: document.getElementById('warning-title'),
+          warningText: document.getElementById('warning-text'),
+          basketContainer: document.getElementById('basket-list-container'),
+          emptyState: document.getElementById('empty-state'),
+          emptyStateReason: document.getElementById('empty-state-reason'),
+        };
+
+        let copyTimer = null;
+
+        function renderControls() {
+          els.budgetNumber.value = String(state.budget);
+          els.budgetRange.value = String(state.budget);
+          els.peopleValue.textContent = String(state.people);
+          els.peopleMinus.disabled = state.people <= 1;
+          els.peoplePlus.disabled = state.people >= 10;
+
+          // Allergies
+          els.allergiesContainer.innerHTML = '';
+          for (let i = 0; i < ALLERGIES.length; i++) {
+            const alg = ALLERGIES[i];
+            const active = state.allergies.indexOf(alg.id) !== -1;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            btn.dataset.allergyId = alg.id;
+            btn.className =
+              'px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors duration-150 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 ' +
+              (active
+                ? 'bg-white text-[#0a0a0a] border-white'
+                : 'bg-[#0a0a0a] text-neutral-300 border-[#262626] hover:border-neutral-500 hover:text-white');
+            btn.textContent = alg.label;
+            btn.addEventListener('click', function () {
+              const idx = state.allergies.indexOf(alg.id);
+              if (idx === -1) {
+                state.allergies.push(alg.id);
+              } else {
+                state.allergies.splice(idx, 1);
+              }
+              saveState();
+              renderControls();
+            });
+            els.allergiesContainer.appendChild(btn);
+          }
+
+          // Dislikes tags
+          els.dislikesList.innerHTML = '';
+          for (let i = 0; i < state.dislikes.length; i++) {
+            const tag = state.dislikes[i];
+            const tagWrap = document.createElement('span');
+            tagWrap.className =
+              'inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 text-xs bg-[#0a0a0a] border border-[#262626] rounded-md text-neutral-200';
+
+            const tagText = document.createElement('span');
+            tagText.textContent = tag;
+
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.setAttribute('aria-label', 'Удалить исключение ' + tag);
+            removeBtn.className =
+              'w-5 h-5 inline-flex items-center justify-center rounded text-neutral-400 hover:text-white hover:bg-[#1f1f1f] transition-colors cursor-pointer';
+            removeBtn.innerHTML =
+              '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M18 6L6 18M6 6l12 12"/></svg>';
+            removeBtn.addEventListener('click', function () {
+              state.dislikes.splice(i, 1);
+              saveState();
+              renderControls();
+            });
+
+            tagWrap.appendChild(tagText);
+            tagWrap.appendChild(removeBtn);
+            els.dislikesList.appendChild(tagWrap);
+          }
+        }
+
+        function renderSummaryAndList() {
+          const total = computeBasketTotal(state.items);
+          const diff = state.budget - total;
+          const pct = state.budget > 0 ? Math.round((total / state.budget) * 100) : 0;
+          const barWidth = Math.max(0, Math.min(100, pct));
+
+          els.summaryTotal.textContent = formatRub(total);
+
+          if (diff >= 0) {
+            els.summaryRemainingLabel.textContent = 'Остаток бюджета';
+            els.summaryRemaining.textContent = formatRub(diff);
+            els.summaryRemaining.className =
+              'mt-1 block text-xl sm:text-2xl font-semibold tracking-tight text-emerald-400 tabular-nums';
+          } else {
+            els.summaryRemainingLabel.textContent = 'Перерасход';
+            els.summaryRemaining.textContent = '+' + formatRub(Math.abs(diff));
+            els.summaryRemaining.className =
+              'mt-1 block text-xl sm:text-2xl font-semibold tracking-tight text-amber-400 tabular-nums';
+          }
+
+          els.summaryCount.textContent = String(state.items.length);
+
+          const allowedPool = PRODUCTS.filter(function (p) {
+            return isProductAllowed(p, state.allergies, state.dislikes);
+          });
+          const liveBalance =
+            state.items.length === 0
+              ? 'Корзина пуста'
+              : state.budgetWarning && diff < 0
+                ? 'Дефицит бюджета'
+                : diff < 0
+                  ? 'Превышен бюджет'
+                  : evaluateBalance(state.items, allowedPool);
+          state.balanceStatus = liveBalance;
+          els.summaryBalance.textContent = liveBalance;
+
+          if (liveBalance === 'Отличный баланс' || liveBalance === 'Сбалансированная') {
+            els.summaryBalance.className =
+              'mt-1 block text-sm sm:text-[15px] font-medium text-emerald-400 leading-snug';
+          } else if (liveBalance === 'Дефицит бюджета' || liveBalance === 'Превышен бюджет') {
+            els.summaryBalance.className =
+              'mt-1 block text-sm sm:text-[15px] font-medium text-amber-400 leading-snug';
+          } else {
+            els.summaryBalance.className =
+              'mt-1 block text-sm sm:text-[15px] font-medium text-neutral-200 leading-snug';
+          }
+
+          els.progressPercent.textContent = pct + '%';
+          els.progressBar.style.width = barWidth + '%';
+          if (pct > 100) {
+            els.progressBar.className = 'h-full bg-amber-400 rounded-full transition-all duration-200';
+          } else if (pct >= 85) {
+            els.progressBar.className = 'h-full bg-emerald-400 rounded-full transition-all duration-200';
+          } else {
+            els.progressBar.className = 'h-full bg-white rounded-full transition-all duration-200';
+          }
+
+          const boughtCount = state.items.filter(function (it) {
+            return it.checked;
+          }).length;
+          els.boughtSummary.textContent =
+            'Куплено ' + boughtCount + ' из ' + state.items.length + ' позиций';
+
+          els.btnCopyTelegram.disabled = state.items.length === 0;
+          if (state.items.length === 0) {
+            els.btnCopyTelegram.classList.add('opacity-40', 'pointer-events-none');
+          } else {
+            els.btnCopyTelegram.classList.remove('opacity-40', 'pointer-events-none');
+          }
+
+          // Warning banner
+          if (state.budgetWarning && state.budgetWarning.title) {
+            els.warningTitle.textContent = state.budgetWarning.title;
+            els.warningText.textContent = state.budgetWarning.text;
+            els.warningBanner.classList.remove('hidden');
+          } else {
+            els.warningBanner.classList.add('hidden');
+          }
+
+          // List or Empty State
+          els.basketContainer.innerHTML = '';
+          if (state.items.length === 0) {
+            els.emptyState.classList.remove('hidden');
+            return;
+          }
+          els.emptyState.classList.add('hidden');
+
+          // Group by category
+          for (let c = 0; c < CATEGORIES.length; c++) {
+            const cat = CATEGORIES[c];
+            const catItems = state.items.filter(function (it) {
+              return it.category === cat;
+            });
+            if (catItems.length === 0) continue;
+
+            const catSubtotal = computeBasketTotal(catItems);
+            const card = document.createElement('section');
+            card.className = 'bg-[#121212] border border-[#262626] rounded-xl overflow-hidden';
+            card.setAttribute('aria-label', cat);
+
+            // Category header
+            const header = document.createElement('div');
+            header.className =
+              'px-5 py-3.5 border-b border-[#262626] flex items-center justify-between gap-4';
+
+            const catTitle = document.createElement('h2');
+            catTitle.className = 'text-sm font-semibold text-white tracking-tight';
+            catTitle.textContent = cat;
+
+            const catMeta = document.createElement('div');
+            catMeta.className = 'flex items-center gap-2 text-xs text-neutral-400 tabular-nums shrink-0';
+            catMeta.innerHTML =
+              '<span>' +
+              catItems.length +
+              ' поз.</span><span aria-hidden="true">·</span><span class="text-neutral-200 font-medium">' +
+              formatRub(catSubtotal) +
+              '</span>';
+
+            header.appendChild(catTitle);
+            header.appendChild(catMeta);
+            card.appendChild(header);
+
+            // Items list
+            const ul = document.createElement('ul');
+            ul.className = 'divide-y divide-[#262626]';
+
+            for (let i = 0; i < catItems.length; i++) {
+              const item = catItems[i];
+              const li = document.createElement('li');
+              li.className =
+                'px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#171717] transition-colors duration-150';
+
+              // Left side: checkbox + product name
+              const left = document.createElement('div');
+              left.className = 'flex items-center gap-3 min-w-0';
+
+              const checkbox = document.createElement('input');
+              checkbox.type = 'checkbox';
+              checkbox.checked = Boolean(item.checked);
+              checkbox.id = 'chk-' + item.id;
+              checkbox.setAttribute('aria-label', 'Куплено: ' + item.name);
+              checkbox.className =
+                'w-4 h-4 rounded border-[#404040] bg-[#0a0a0a] accent-white cursor-pointer shrink-0';
+              checkbox.addEventListener('change', function () {
+                item.checked = checkbox.checked;
+                saveState();
+                renderSummaryAndList();
+              });
+
+              const label = document.createElement('label');
+              label.htmlFor = 'chk-' + item.id;
+              label.className =
+                'text-sm cursor-pointer select-none transition-colors truncate ' +
+                (item.checked ? 'line-through text-neutral-500' : 'text-neutral-100');
+              label.textContent = item.name;
+              label.title = item.name;
+
+              left.appendChild(checkbox);
+              left.appendChild(label);
+
+              // Right side: quantity + price + actions
+              const right = document.createElement('div');
+              right.className = 'flex items-center justify-between sm:justify-end gap-4 sm:gap-5 pl-7 sm:pl-0 shrink-0';
+
+              const metrics = document.createElement('div');
+              metrics.className = 'flex items-center gap-3 tabular-nums';
+
+              const qtyEl = document.createElement('span');
+              qtyEl.className =
+                'text-xs sm:text-sm text-neutral-400 min-w-[3.5rem] sm:text-right ' +
+                (item.checked ? 'opacity-50' : '');
+              qtyEl.textContent = formatQuantity(item.steps * item.step, item.unit);
+
+              const priceEl = document.createElement('span');
+              priceEl.className =
+                'text-sm font-medium min-w-[4.5rem] text-right ' +
+                (item.checked ? 'text-neutral-500' : 'text-white');
+              priceEl.textContent = formatRub(item.pricePerStep * item.steps);
+
+              metrics.appendChild(qtyEl);
+              metrics.appendChild(priceEl);
+
+              const actions = document.createElement('div');
+              actions.className = 'flex items-center gap-1.5';
+
+              const replaceBtn = document.createElement('button');
+              replaceBtn.type = 'button';
+              replaceBtn.setAttribute('aria-label', 'Заменить ' + item.name);
+              replaceBtn.className =
+                'px-2.5 py-1.5 text-xs font-medium text-neutral-300 hover:text-white bg-[#0a0a0a] hover:bg-[#222222] border border-[#262626] rounded-md transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40';
+              replaceBtn.textContent = 'Заменить';
+              replaceBtn.addEventListener('click', function () {
+                const replacement = findReplacementProduct(item, state.items, state);
+                if (!replacement) {
+                  replaceBtn.textContent = 'Нет аналогов';
+                  replaceBtn.disabled = true;
+                  setTimeout(function () {
+                    renderSummaryAndList();
+                  }, 1200);
+                  return;
+                }
+                const idx = state.items.findIndex(function (x) {
+                  return x.id === item.id;
+                });
+                if (idx !== -1) {
+                  state.items.splice(idx, 1, replacement);
+                  state.items = sortBasketItems(state.items);
+                  saveState();
+                  renderSummaryAndList();
+                }
+              });
+
+              const deleteBtn = document.createElement('button');
+              deleteBtn.type = 'button';
+              deleteBtn.setAttribute('aria-label', 'Удалить ' + item.name);
+              deleteBtn.className =
+                'w-8 h-8 inline-flex items-center justify-center text-neutral-500 hover:text-red-400 hover:bg-[#1f1f1f] rounded-md transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40';
+              deleteBtn.innerHTML =
+                '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>';
+              deleteBtn.addEventListener('click', function () {
+                state.items = state.items.filter(function (x) {
+                  return x.id !== item.id;
+                });
+                if (computeBasketTotal(state.items) <= state.budget) {
+                  state.budgetWarning = null;
+                }
+                saveState();
+                renderSummaryAndList();
+              });
+
+              actions.appendChild(replaceBtn);
+              actions.appendChild(deleteBtn);
+
+              right.appendChild(metrics);
+              right.appendChild(actions);
+
+              li.appendChild(left);
+              li.appendChild(right);
+              ul.appendChild(li);
+            }
+
+            card.appendChild(ul);
+            els.basketContainer.appendChild(card);
+          }
+        }
+
+        // =====================================================================
+        // 6. EVENT HANDLERS
+        // =====================================================================
+        function syncBudget(val, clamp) {
+          let num = parseInt(val, 10);
+          if (isNaN(num)) {
+            if (clamp) num = 5000;
+            else return;
+          }
+          if (clamp) {
+            num = Math.max(1500, Math.min(30000, num));
+          }
+          state.budget = num;
+          els.budgetRange.value = String(Math.max(1500, Math.min(30000, num)));
+          if (clamp) {
+            els.budgetNumber.value = String(num);
+          }
+          saveState();
+          renderSummaryAndList();
+        }
+
+        els.budgetRange.addEventListener('input', function (e) {
+          els.budgetNumber.value = e.target.value;
+          syncBudget(e.target.value, true);
+        });
+
+        els.budgetNumber.addEventListener('input', function (e) {
+          const val = parseInt(e.target.value, 10);
+          if (!isNaN(val) && val >= 1500 && val <= 30000) {
+            syncBudget(val, false);
+          }
+        });
+
+        els.budgetNumber.addEventListener('blur', function (e) {
+          syncBudget(e.target.value, true);
+        });
+
+        els.peopleMinus.addEventListener('click', function () {
+          if (state.people > 1) {
+            state.people -= 1;
+            saveState();
+            renderControls();
+          }
+        });
+
+        els.peoplePlus.addEventListener('click', function () {
+          if (state.people < 10) {
+            state.people += 1;
+            saveState();
+            renderControls();
+          }
+        });
+
+        function addDislikeFromInput() {
+          const raw = els.dislikeInput.value.trim();
+          if (!raw) return;
+          const parts = raw
+            .split(',')
+            .map(function (s) {
+              return s.trim().toLowerCase();
+            })
+            .filter(Boolean);
+          for (let i = 0; i < parts.length; i++) {
+            const word = parts[i];
+            if (state.dislikes.indexOf(word) === -1) {
+              state.dislikes.push(word);
+            }
+          }
+          els.dislikeInput.value = '';
+          saveState();
+          renderControls();
+        }
+
+        els.dislikeInput.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            addDislikeFromInput();
+          }
+        });
+
+        els.btnAddDislike.addEventListener('click', addDislikeFromInput);
+
+        function rebuildBasket() {
+          // Ensure current number input is clamped cleanly before generating
+          syncBudget(els.budgetNumber.value, true);
+          const result = generateWeeklyBasket(state);
+          state.items = result.items;
+          state.budgetWarning = result.budgetWarning;
+          state.balanceStatus = result.balanceStatus;
+          saveState();
+          renderSummaryAndList();
+        }
+
+        els.form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          rebuildBasket();
+        });
+
+        els.btnEmptyRebuild.addEventListener('click', rebuildBasket);
+
+        els.btnResetAll.addEventListener('click', function () {
+          state.budget = 5000;
+          state.people = 1;
+          state.allergies = [];
+          state.dislikes = [];
+          const result = generateWeeklyBasket(state);
+          state.items = result.items;
+          state.budgetWarning = result.budgetWarning;
+          state.balanceStatus = result.balanceStatus;
+          saveState();
+          renderControls();
+          renderSummaryAndList();
+        });
+
+        els.btnCopyTelegram.addEventListener('click', function () {
+          if (state.items.length === 0) return;
+          const text = formatBasketForClipboard(state.items, state.budget, state.people);
+
+          function showCopied() {
+            if (copyTimer) clearTimeout(copyTimer);
+            els.copyBtnLabel.textContent = 'Скопировано';
+            els.btnCopyTelegram.classList.add('border-emerald-500/60', 'text-emerald-300');
+            copyTimer = setTimeout(function () {
+              els.copyBtnLabel.textContent = 'Скопировать список для Telegram/заметок';
+              els.btnCopyTelegram.classList.remove('border-emerald-500/60', 'text-emerald-300');
+            }, 2500);
+          }
+
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard
+              .writeText(text)
+              .then(showCopied)
+              .catch(function () {
+                fallbackCopy(text);
+                showCopied();
+              });
+          } else {
+            fallbackCopy(text);
+            showCopied();
+          }
+        });
+
+        function fallbackCopy(text) {
+          const textarea = document.createElement('textarea');
+          textarea.value = text;
+          textarea.style.position = 'fixed';
+          textarea.style.opacity = '0';
+          document.body.appendChild(textarea);
+          textarea.select();
+          try {
+            document.execCommand('copy');
+          } catch (e) {
+            // ignore
+          }
+          document.body.removeChild(textarea);
+        }
+
+        // Initial render
+        renderControls();
+        renderSummaryAndList();
+      })();
+    </script>
+  </body>
+</html>
