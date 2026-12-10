@@ -1,20 +1,20 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Умный планировщик продуктовой корзины (`smart-grocery`)
 
-# Run and deploy your AI Studio app
+Минималистичный веб-инструмент в строгой тёмной теме для расчёта недельной продуктовой корзины под заданный бюджет, количество человек, аллергии и нелюбимые продукты.
 
-This contains everything you need to run your app locally.
+🔗 **Открыть приложение:** https://andreytso-dev.github.io/smart-grocery/
 
-View your app in AI Studio: https://ai.studio/apps/11025184-9b07-4fa8-939c-89889871c1ed
+![Интерфейс планировщика продуктовой корзины](preview.png)
 
-## Run Locally
+## Что умеет
+- **Расчёт под бюджет и людей:** задаёшь сумму на неделю и количество человек — алгоритм собирает корзину и показывает остаток бюджета и процент использования.
+- **Учёт аллергий и исключений:** быстрые переключатели аллергий и теги для нелюбимых продуктов отсекают неподходящие позиции.
+- **Удобный список покупок:** товары сгруппированы по отделам с количеством, примерной ценой, кнопкой замены на аналог, удалением и отметками купленного.
+- **Быстрый перенос и сохранение:** копирование списка в буфер обмена для Telegram/заметок и автосохранение настроек и корзины в `localStorage`.
 
-**Prerequisites:**  Node.js
+## Стек
+- HTML5, Tailwind CSS
+- Vanilla JavaScript (встроенная база продуктов и логика расчёта без внешних платных API)
 
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## Автор
+**ANDREYTSO-DEV** — https://github.com/Andreytso-Dev
